@@ -67,7 +67,7 @@ client.on('interactionCreate', async (int) => {
                 headers: { "Authorization": `Bearer ${GROQ_KEY}`, "Content-Type": "application/json" },
                 body: JSON.stringify({ model: "llama-3.1-8b-instant", messages: [{ role: "user", content: prompt }] })
             });
-            const data = await res.json() as any;
+            const data = await res.json();
             aiResponse = data.choices[0].message.content.substring(0, 1500);
         } catch (e) { aiResponse = "⚠️ AI Response Generation Failed."; }
 
