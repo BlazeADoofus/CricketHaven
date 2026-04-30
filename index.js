@@ -1,3 +1,7 @@
+import express from 'express';
+const app = express();
+app.get('/', (req, res) => res.send('Bot is Alive!'));
+app.listen(process.env.PORT || 10000); 
 import { Client, REST, Routes } from 'discord.js';
 
 const TOKEN = "MTQ5MjA3ODg0MzYyNjkxMzkyMw.GOB80O.Gerw2oxlkQLpJAr3IDdXNzAdPIt8iUfrrkrjV0";
