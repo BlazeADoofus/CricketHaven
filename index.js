@@ -1,15 +1,21 @@
 import { Client, REST, Routes } from 'discord.js';
+import express from 'express';
+
+// KEEP-ALIVE FOR RENDER
+const app = express();
+app.get('/', (req, res) => res.send('Mud-Engine Active'));
+app.listen(process.env.PORT || 3000);
 
 const TOKEN = "MTQ5MjA3ODg0MzYyNjkxMzkyMw.GOB80O.Gerw2oxlkQLpJAr3IDdXNzAdPIt8iUfrrkrjV0";
 const GROQ_KEY = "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";
 const CLIENT_ID = "1492078843626913923";
 
-const client = new Client({ intents: [1] }); // Intent 1 = Guilds
+const client = new Client({ intents: [1] });
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
-// --- COMMAND REGISTRATION ---
+// --- COMMANDS ---
 const commands = [
-    { name: 'ping', description: 'V2 Latency Check' },
+    { name: 'ping', description: 'V2 Latency Blazeman Check' },
     { 
         name: 'ask', 
         description: 'AI Query V2 UI',
@@ -21,7 +27,7 @@ const commands = [
     try {
         await rest.put(Routes.applicationCommands(CLIENT_ID), { body: commands });
         console.log('--- V2 ARCHITECTURE DEPLOYED ---');
-    } catch (e) { console.error("Global Reg Error:", e); }
+    } catch (e) { console.error(e); }
 })();
 
 client.on('ready', () => console.log(`🚀 CRICKETHAVEN ONLINE | V2 UI STABLE`));
@@ -37,9 +43,9 @@ client.on('interactionCreate', async (int) => {
             body: {
                 type: 4, 
                 data: {
-                    flags: 64, // Ephemeral (Hidden)
+                    flags: 32768, // THE CORRECT V2 FLAG
                     components: [{
-                        type: 1, // MANDATORY: Action Row Wrapper
+                        type: 1, // Action Row Wrapper
                         components: [{
                             type: 17, // The Container
                             accent_color: 1841069,
@@ -58,8 +64,9 @@ client.on('interactionCreate', async (int) => {
 
     // --- ASK COMMAND ---
     if (int.commandName === 'ask') {
-        // Defer response to avoid timeout
-        await int.deferReply({ ephemeral: true });
+        await rest.post(Routes.interactionCallback(int.id, int.token), {
+            body: { type: 5, data: { flags: 32768 } }
+        });
 
         const prompt = int.options.getString('prompt');
         let aiResponse = "";
@@ -67,27 +74,18 @@ client.on('interactionCreate', async (int) => {
         try {
             const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
                 method: "POST",
-                headers: { 
-                    "Authorization": `Bearer ${GROQ_KEY}`, 
-                    "Content-Type": "application/json" 
-                },
-                body: JSON.stringify({ 
-                    model: "llama-3.1-8b-instant", 
-                    messages: [{ role: "user", content: prompt }] 
-                })
+                headers: { "Authorization": `Bearer ${GROQ_KEY}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ model: "llama-3.1-8b-instant", messages: [{ role: "user", content: prompt }] })
             });
             const data = await res.json();
             aiResponse = data.choices[0].message.content.substring(0, 1500);
-        } catch (e) { 
-            aiResponse = "⚠️ AI Response Generation Failed."; 
-            console.error(e);
-        }
+        } catch (e) { aiResponse = "⚠️ AI Response Generation Failed."; }
 
-        // UPDATE WITH V2 UI
         await rest.patch(Routes.webhookMessage(CLIENT_ID, int.token, '@original'), {
             body: {
+                flags: 32768,
                 components: [{
-                    type: 1, // WRAPPER
+                    type: 1, 
                     components: [{
                         type: 17, 
                         accent_color: 1841069,
@@ -106,4 +104,3 @@ client.on('interactionCreate', async (int) => {
 });
 
 client.login(TOKEN);
-
