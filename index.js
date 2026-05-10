@@ -35,13 +35,13 @@ client.on('interactionCreate', async (int) => {
         const boardUrl = `https://lichess1.org/export/fen.gif?fen=${encodeURIComponent(game.fen())}`;
 
         return int.reply({
-            content: boardUrl,
-            flags: 32768, // IS_COMPONENTS_V2
+            flags: 32768,
             components: [
                 { type: 17, accent_color: 1841069, components: [
                     { type: 10, content: "### ♟️ CHESS BOARD" },
                     { type: 14, divider: true },
-                    { type: 10, content: `⚪ **White:** <@${int.user.id}>\n⚫ **Black:** <@${opp.id}>\n\n➡️ **Turn for:** <@${int.user.id}>\n⚠️ **Illegal Moves:** 0/5` }
+                    { type: 10, content: `⚪ **White:** <@${int.user.id}>\n⚫ **Black:** <@${opp.id}>\n\n➡️ **Turn for:** <@${int.user.id}>\n⚠️ **Illegal Moves:** 0/5` },
+                    { type: 10, content: boardUrl } // URL moved inside the V2 container
                 ]},
                 { type: 1, components: [
                     { type: 2, label: "Play Move!", style: 1, custom_id: "chess_play" },
@@ -59,7 +59,7 @@ client.on('interactionCreate', async (int) => {
         if (int.customId === "chess_resign") {
             activeChessGames.delete(int.channelId);
             return int.update({ 
-                content: "🏳️ Match Terminated.",
+                flags: 32768,
                 components: [{ type: 17, accent_color: 15548997, components: [{ type: 10, content: `### 🏳️ RESIGNED\n<@${int.user.id}> gave up.` }]}]
             });
         }
@@ -81,13 +81,13 @@ client.on('interactionCreate', async (int) => {
                     const boardUrl = `https://lichess1.org/export/fen.gif?fen=${encodeURIComponent(data.chess.fen())}`;
 
                     await int.message.edit({
-                        content: boardUrl,
                         flags: 32768,
                         components: [
                             { type: 17, accent_color: 1841069, components: [
                                 { type: 10, content: isCheckmate ? "### 🏆 CHECKMATE" : "### ♟️ CHESS BOARD" },
                                 { type: 14, divider: true },
-                                { type: 10, content: `⚪ **White:** <@${data.white}>\n⚫ **Black:** <@${data.black}>\n\n➡️ **Turn for:** <@${nextTurn}>\n⚠️ **Illegal Moves:** ${data.strikes}/5` }
+                                { type: 10, content: `⚪ **White:** <@${data.white}>\n⚫ **Black:** <@${data.black}>\n\n➡️ **Turn for:** <@${nextTurn}>\n⚠️ **Illegal Moves:** ${data.strikes}/5` },
+                                { type: 10, content: boardUrl } // URL moved inside the V2 container
                             ]},
                             { type: 1, components: [
                                 { type: 2, label: "Play Move!", style: 1, custom_id: "chess_play", disabled: isCheckmate },
@@ -99,7 +99,7 @@ client.on('interactionCreate', async (int) => {
                     data.strikes++;
                     if (data.strikes >= 5) {
                         activeChessGames.delete(int.channelId);
-                        return int.message.edit({ components: [{ type: 17, accent_color: 15548997, components: [{ type: 10, content: "🚨 **DQ: Too many illegal moves.**" }]}]});
+                        return int.message.edit({ flags: 32768, components: [{ type: 17, accent_color: 15548997, components: [{ type: 10, content: "🚨 **DQ: Too many illegal moves.**" }]}]});
                     }
                     await int.followUp({ content: `❌ Illegal Move! (${data.strikes}/5)`, ephemeral: true });
                 }
@@ -140,5 +140,4 @@ client.on('interactionCreate', async (int) => {
 });
 
 client.login(TOKEN);
-;
-            
+
