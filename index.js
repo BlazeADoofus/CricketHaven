@@ -400,4 +400,335 @@ client.on('interactionCreate', async (int) => {
         const prompt  = int.options.getString('prompt');
         const aiRes   = await fetch('https://api.groq.com/openai/v1/chat/completions', {
             method:  'POST',
-            headers: { Authorization: `Bearer ${GROQ_KEY}`, 'Content-Type': 
+            headers: { Authorization: `Bearer ${GROQ_KEY}`, 'Content-Type': 'application/json' },
+            body:    JSON.stringify({ model: 'llama-3.1-8b-instant', messages: [{ role: 'user', content: prompt }] }),
+        });
+        const aiData = await aiRes.json();
+        return int.editReply({
+            flags: V2,
+            components: [{ type: 17, accent_color: COL.blue, components: [
+                { type: 10, content: '### 👾 AI RESPONSE' },
+                { type: 14, divider: true },
+                { type: 10, content: aiData.choices[0].message.content.substring(0, 1000) },
+            ]}],
+        });
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // MODERATION — /mute
+    // ──────────────────────────────────────────────────────────
+    if (int.isChatInputCommand() && int.commandName === 'mute') {
+        if (!int.guild) return int.reply(v2Error('### ❌ Server Only\nThis command only works inside a server.'));
+
+        const target = int.options.getUser('user');
+        const mins   = Math.min(Math.max(1, int.options.getInteger('duration') ?? 10), 40320);
+        const reason = int.options.getString('reason') ?? 'No reason provided';
+        const member = await fetchMember(int.guild, target.id);
+
+        if (!member)             return int.reply(v2Error('### ❌ Member Not Found\nThat user is not in this server.'));
+        if (!member.moderatable) return int.reply(v2Error('### ❌ Cannot Moderate\nEnsure my role is above theirs in the hierarchy.'));
+
+        await member.timeout(mins * 60_000, reason);
+
+        return int.reply({
+            flags: V2,
+            components: [{ type: 17, accent_color: COL.orange, components: [
+                { type: 10, content: '### 🔇 MEMBER MUTED' },
+                { type: 14, divider: true },
+                { type: 10, content:
+                    `**User:** <@${target.id}>\n` +
+                    `**Duration:** ${mins} minute(s)\n` +
+                    `**Reason:** ${reason}\n` +
+                    `**Moderator:** <@${int.user.id}>`
+                },
+            ]}],
+        });
+    }
+
+    // ── /unmute ──
+    if (int.isChatInputCommand() && int.commandName === 'unmute') {
+        if (!int.guild) return int.reply(v2Error('### ❌ Server Only\nThis command only works inside a server.'));
+
+        const target = int.options.getUser('user');
+        const reason = int.options.getString('reason') ?? 'No reason provided';
+        const member = await fetchMember(int.guild, target.id);
+
+        if (!member)             return int.reply(v2Error('### ❌ Member Not Found\nThat user is not in this server.'));
+        if (!member.moderatable) return int.reply(v2Error('### ❌ Cannot Moderate\nEnsure my role is above theirs in the hierarchy.'));
+
+        await member.timeout(null, reason); // null = remove timeout
+
+        return int.reply({
+            flags: V2,
+            components: [{ type: 17, accent_color: COL.green, components: [
+                { type: 10, content: '### 🔊 MEMBER UNMUTED' },
+                { type: 14, divider: true },
+                { type: 10, content:
+                    `**User:** <@${target.id}>\n` +
+                    `**Reason:** ${reason}\n` +
+                    `**Moderator:** <@${int.user.id}>`
+                },
+            ]}],
+        });
+    }
+
+    // ── /kick ──
+    if (int.isChatInputCommand() && int.commandName === 'kick') {
+        if (!int.guild) return int.reply(v2Error('### ❌ Server Only\nThis command only works inside a server.'));
+
+        const target = int.options.getUser('user');
+        const reason = int.options.getString('reason') ?? 'No reason provided';
+        const member = await fetchMember(int.guild, target.id);
+
+        if (!member)          return int.reply(v2Error('### ❌ Member Not Found\nThat user is not in this server.'));
+        if (!member.kickable) return int.reply(v2Error('### ❌ Cannot Kick\nEnsure my role is above theirs in the hierarchy.'));
+
+        await member.kick(reason);
+
+        return int.reply({
+            flags: V2,
+            components: [{ type: 17, accent_color: COL.orange, components: [
+                { type: 10, content: '### 👢 MEMBER KICKED' },
+                { type: 14, divider: true },
+                { type: 10, content:
+                    `**User:** <@${target.id}> (${target.username})\n` +
+                    `**Reason:** ${reason}\n` +
+                    `**Moderator:** <@${int.user.id}>`
+                },
+            ]}],
+        });
+    }
+
+    // ── /ban ──
+    if (int.isChatInputCommand() && int.commandName === 'ban') {
+        if (!int.guild) return int.reply(v2Error('### ❌ Server Only\nThis command only works inside a server.'));
+
+        const target = int.options.getUser('user');
+        const reason = int.options.getString('reason') ?? 'No reason provided';
+        const member = await fetchMember(int.guild, target.id);
+
+        if (!member)          return int.reply(v2Error('### ❌ Member Not Found\nThat user is not in this server.'));
+        if (!member.bannable) return int.reply(v2Error('### ❌ Cannot Ban\nEnsure my role is above theirs in the hierarchy.'));
+
+        await member.ban({ reason });
+
+        return int.reply({
+            flags: V2,
+            components: [{ type: 17, accent_color: COL.red2, components: [
+                { type: 10, content: '### 🔨 MEMBER BANNED' },
+                { type: 14, divider: true },
+                { type: 10, content:
+                    `**User:** <@${target.id}> (${target.username})\n` +
+                    `**Reason:** ${reason}\n` +
+                    `**Moderator:** <@${int.user.id}>`
+                },
+            ]}],
+        });
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // WWC PREDICTIONS — /predict
+    // Shows a dropdown of all upcoming matches with known teams
+    // ──────────────────────────────────────────────────────────
+    if (int.isChatInputCommand() && int.commandName === 'predict') {
+        const upcoming = WWC_MATCHES.filter(m => !m.result && m.team1 !== 'TBD');
+
+        if (!upcoming.length) {
+            return int.reply({
+                flags: V2,
+                components: [{ type: 17, accent_color: COL.gold, components: [
+                    { type: 10, content: '### 🏏 No Open Matches\nAll group stage matches have concluded. Knockout fixtures will open once teams qualify.' },
+                ]}],
+            });
+        }
+
+        return int.reply({
+            flags: V2,
+            components: [
+                { type: 17, accent_color: COL.gold, components: [
+                    { type: 10, content: "### 🏏 ICC WOMEN'S T20 WORLD CUP 2026\n**Match Predictor**" },
+                    { type: 14, divider: true },
+                    { type: 10, content:
+                        '🎯 **+10 pts** for each correct match pick\n' +
+                        '🏆 **+25 pts** for picking the tournament champion via `/pickwinner`\n\n' +
+                        'Select a match below to place your prediction:'
+                    },
+                ]},
+                { type: 1, components: [{
+                    type: 3,
+                    custom_id: 'wwc_match_select',
+                    placeholder: '📋 Choose a match...',
+                    options: upcoming.slice(0, 25).map(m => ({
+                        label:       `${m.id}: ${WWC_TEAMS[m.team1].name} vs ${WWC_TEAMS[m.team2].name}`,
+                        description: `${m.date} · ${m.venue}`,
+                        value:       m.id,
+                        emoji:       { name: '🏏' },
+                    })),
+                }]},
+            ],
+        });
+    }
+
+    // ── /pickwinner ──
+    if (int.isChatInputCommand() && int.commandName === 'pickwinner') {
+        const code = int.options.getString('team');
+        const team = WWC_TEAMS[code];
+        if (!team) return int.reply(v2Error('### ❌ Invalid Team Code'));
+
+        const pred = getUserPreds(int.user.id);
+        const prev = pred.winner
+            ? ` *(updated from ${WWC_TEAMS[pred.winner]?.flag} ${WWC_TEAMS[pred.winner]?.name})*`
+            : '';
+        pred.winner = code;
+
+        return int.reply({
+            flags: V2,
+            components: [{ type: 17, accent_color: COL.gold, components: [
+                { type: 10, content: '### 🏆 CHAMPION PICK LOCKED' },
+                { type: 14, divider: true },
+                { type: 10, content: `**Your Pick:** ${team.flag} **${team.name}**\n**Reward:** +25 pts if correct${prev}` },
+            ]}],
+        });
+    }
+
+    // ── /schedule ──
+    if (int.isChatInputCommand() && int.commandName === 'schedule') {
+        const page  = Math.max(1, int.options.getInteger('page') ?? 1);
+        const pp    = 5;
+        const total = Math.ceil(WWC_MATCHES.length / pp);
+        const slice = WWC_MATCHES.slice((page - 1) * pp, page * pp);
+
+        if (!slice.length) return int.reply(v2Error(`### ❌ Page ${page} doesn't exist\nMax page: **${total}**`));
+
+        const lines = slice.map(m => {
+            const isTBD  = m.team1 === 'TBD';
+            const vs     = isTBD
+                ? 'TBD vs TBD'
+                : `${WWC_TEAMS[m.team1].flag} ${WWC_TEAMS[m.team1].name} vs ${WWC_TEAMS[m.team2].flag} ${WWC_TEAMS[m.team2].name}`;
+            const status = m.result
+                ? `✅ ${WWC_TEAMS[m.result].flag} ${WWC_TEAMS[m.result].name} won`
+                : '⏳ Upcoming';
+            const label  = m.label ? `${m.label} · ` : '';
+            return `**[${m.id}]** ${label}${vs}\n📅 ${m.date} · 📍 ${m.venue} · ${status}`;
+        }).join('\n\n');
+
+        return int.reply({
+            flags: V2,
+            components: [{ type: 17, accent_color: COL.gold, components: [
+                { type: 10, content: "### 📅 ICC Women's T20 WC 2026 — Schedule" },
+                { type: 14, divider: true },
+                { type: 10, content: lines },
+                { type: 14, divider: true },
+                { type: 10, content: `Page **${page} / ${total}** · Use \`/schedule page:N\` for more` },
+            ]}],
+        });
+    }
+
+    // ── /leaderboard ──
+    if (int.isChatInputCommand() && int.commandName === 'leaderboard') {
+        if (!predictions.size) {
+            return int.reply({
+                flags: V2,
+                components: [{ type: 17, accent_color: COL.gold, components: [
+                    { type: 10, content: "### 🏅 LEADERBOARD\nNo predictions yet — be the first!\n\nUse `/predict` to get started." },
+                ]}],
+            });
+        }
+
+        const medals = ['🥇', '🥈', '🥉'];
+        const lines  = [...predictions.entries()]
+            .sort(([, a], [, b]) => b.points - a.points)
+            .slice(0, 10)
+            .map(([uid, d], i) => {
+                const picks    = Object.keys(d.matches).length;
+                const champStr = d.winner
+                    ? ` · 🏆 ${WWC_TEAMS[d.winner]?.flag} ${WWC_TEAMS[d.winner]?.name}`
+                    : '';
+                return `${medals[i] ?? `**${i + 1}.**`} <@${uid}> — **${d.points} pts** · ${picks} pick(s)${champStr}`;
+            })
+            .join('\n');
+
+        return int.reply({
+            flags: V2,
+            components: [{ type: 17, accent_color: COL.gold, components: [
+                { type: 10, content: "### 🏅 PREDICTION LEADERBOARD\nICC Women's T20 World Cup 2026" },
+                { type: 14, divider: true },
+                { type: 10, content: lines },
+            ]}],
+        });
+    }
+
+    // ── /mypicks ──
+    if (int.isChatInputCommand() && int.commandName === 'mypicks') {
+        const pred  = getUserPreds(int.user.id);
+        const pairs = Object.entries(pred.matches);
+
+        if (!pairs.length && !pred.winner) {
+            return int.reply({
+                flags: V2EPH,
+                components: [{ type: 17, accent_color: COL.gold, components: [
+                    { type: 10, content: "### 🎯 Your Predictions\nYou haven't made any predictions yet!\nUse `/predict` to get started." },
+                ]}],
+            });
+        }
+
+        const matchLines = pairs.map(([mid, tc]) => {
+            const match = WWC_MATCHES.find(m => m.id === mid);
+            const team  = WWC_TEAMS[tc];
+            const check = match?.result
+                ? (match.result === tc ? '✅ **+10 pts**' : '❌ Incorrect')
+                : '⏳ Pending';
+            return `**${mid}:** ${team?.flag ?? ''} ${team?.name ?? tc} — ${check}`;
+        }).join('\n') || '*No match picks yet.*';
+
+        const champLine = pred.winner
+            ? `\n\n🏆 **Champion Pick:** ${WWC_TEAMS[pred.winner]?.flag} ${WWC_TEAMS[pred.winner]?.name}`
+            : '\n\n🏆 **Champion Pick:** *none — use \`/pickwinner\`*';
+
+        return int.reply({
+            flags: V2EPH,
+            components: [{ type: 17, accent_color: COL.gold, components: [
+                { type: 10, content: '### 🎯 YOUR WWC 2026 PREDICTIONS' },
+                { type: 14, divider: true },
+                { type: 10, content: `${matchLines}${champLine}\n\n**Total Points:** ${pred.points}` },
+            ]}],
+        });
+    }
+
+    // ── /setresult (Admin only) ──
+    if (int.isChatInputCommand() && int.commandName === 'setresult') {
+        const matchId = int.options.getString('match_id').toUpperCase();
+        const winner  = int.options.getString('winner').toUpperCase();
+        const match   = WWC_MATCHES.find(m => m.id === matchId);
+
+        if (!match)             return int.reply(v2Error(`### ❌ Match Not Found\nNo match with ID \`${matchId}\` exists.`));
+        if (!WWC_TEAMS[winner]) return int.reply(v2Error(`### ❌ Invalid Team\nCode \`${winner}\` is not a valid team.`));
+        if (match.result)       return int.reply(v2Error(`### ❌ Already Settled\n${matchId} result is already **${WWC_TEAMS[match.result]?.name}**.`));
+
+        match.result = winner;
+
+        // Award points to correct predictors
+        let hits = 0;
+        for (const [, p] of predictions) {
+            if (p.matches[matchId] === winner)          { p.points += 10; hits++; }
+            if (matchId === 'FIN' && p.winner === winner) p.points += 25;    // champion bonus
+        }
+
+        const wTeam = WWC_TEAMS[winner];
+        return int.reply({
+            flags: V2,
+            components: [{ type: 17, accent_color: COL.green, components: [
+                { type: 10, content: '### ✅ RESULT CONFIRMED' },
+                { type: 14, divider: true },
+                { type: 10, content:
+                    `**Match:** \`${matchId}\`\n` +
+                    `**Winner:** ${wTeam.flag} **${wTeam.name}**\n` +
+                    `**Correct Predictions:** ${hits} user(s) awarded **+10 pts** each` +
+                    (matchId === 'FIN' ? '\n🏆 Champion pickers also received **+25 pts**!' : '')
+                },
+            ]}],
+        });
+    }
+});
+
+client.login(TOKEN);
