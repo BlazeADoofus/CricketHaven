@@ -70,49 +70,42 @@ function getUserPreds(userId) {
 
 // ============================================================
 // ICC WOMEN'S T20 WORLD CUP 2026 — DATA
-// Teams and fixtures based on standard T20 WC format (England, Jun–Jul 2026)
-// Update WWC_MATCHES with actual official schedule as needed.
+// England, Jun–Jul 2026
+// Group 1: Australia, Bangladesh, India, Netherlands, Pakistan, South Africa
+// Group 2: England (Host), Ireland, New Zealand, Scotland, Sri Lanka, West Indies
 // ============================================================
 const WWC_TEAMS = {
-    AUS: { name: 'Australia',   flag: '🇦🇺', group: 'A' },
-    IND: { name: 'India',       flag: '🇮🇳', group: 'A' },
-    NZ:  { name: 'New Zealand', flag: '🇳🇿', group: 'A' },
-    PAK: { name: 'Pakistan',    flag: '🇵🇰', group: 'A' },
-    SL:  { name: 'Sri Lanka',   flag: '🇱🇰', group: 'A' },
-    ENG: { name: 'England',     flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', group: 'B' },
-    SA:  { name: 'S. Africa',   flag: '🇿🇦', group: 'B' },
-    WI:  { name: 'West Indies', flag: '🏝️',  group: 'B' },
-    BAN: { name: 'Bangladesh',  flag: '🇧🇩', group: 'B' },
-    IRE: { name: 'Ireland',     flag: '🇮🇪', group: 'B' },
+    // ── Group 1 ──
+    AUS: { name: 'Australia',    flag: '🇦🇺', group: '1' },
+    BAN: { name: 'Bangladesh',   flag: '🇧🇩', group: '1' },
+    IND: { name: 'India',        flag: '🇮🇳', group: '1' },
+    NED: { name: 'Netherlands',  flag: '🇳🇱', group: '1' },
+    PAK: { name: 'Pakistan',     flag: '🇵🇰', group: '1' },
+    SA:  { name: 'South Africa', flag: '🇿🇦', group: '1' },
+    // ── Group 2 ──
+    ENG: { name: 'England',      flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', group: '2' },
+    IRE: { name: 'Ireland',      flag: '🇮🇪', group: '2' },
+    NZ:  { name: 'New Zealand',  flag: '🇳🇿', group: '2' },
+    SCO: { name: 'Scotland',     flag: '🏴󠁧󠁢󠁳󠁣󠁴󠁿', group: '2' },
+    SL:  { name: 'Sri Lanka',    flag: '🇱🇰', group: '2' },
+    WI:  { name: 'West Indies',  flag: '🏝️',  group: '2' },
 };
 
 // result: null = upcoming | string = winning team code (set via /setresult)
 const WWC_MATCHES = [
-    // ── Group Stage ──────────────────────────────────────────
-    { id: 'M01', team1: 'ENG', team2: 'SA',  date: 'Jun 24', venue: "Lord's, London",  result: null },
-    { id: 'M02', team1: 'AUS', team2: 'IND', date: 'Jun 24', venue: 'Edgbaston',        result: null },
-    { id: 'M03', team1: 'WI',  team2: 'BAN', date: 'Jun 25', venue: 'The Oval',         result: null },
-    { id: 'M04', team1: 'NZ',  team2: 'PAK', date: 'Jun 25', venue: 'Headingley',       result: null },
-    { id: 'M05', team1: 'SL',  team2: 'IRE', date: 'Jun 26', venue: 'Bristol',          result: null },
-    { id: 'M06', team1: 'IND', team2: 'NZ',  date: 'Jun 27', venue: 'Edgbaston',        result: null },
-    { id: 'M07', team1: 'ENG', team2: 'WI',  date: 'Jun 27', venue: "Lord's, London",  result: null },
-    { id: 'M08', team1: 'AUS', team2: 'PAK', date: 'Jun 28', venue: 'The Oval',         result: null },
-    { id: 'M09', team1: 'SA',  team2: 'BAN', date: 'Jun 28', venue: 'Headingley',       result: null },
-    { id: 'M10', team1: 'IND', team2: 'SL',  date: 'Jun 29', venue: 'Bristol',          result: null },
-    { id: 'M11', team1: 'ENG', team2: 'BAN', date: 'Jun 30', venue: "Lord's, London",  result: null },
-    { id: 'M12', team1: 'AUS', team2: 'NZ',  date: 'Jun 30', venue: 'Edgbaston',        result: null },
-    { id: 'M13', team1: 'SA',  team2: 'IRE', date: 'Jul 01', venue: 'The Oval',         result: null },
-    { id: 'M14', team1: 'PAK', team2: 'SL',  date: 'Jul 01', venue: 'Headingley',       result: null },
-    { id: 'M15', team1: 'WI',  team2: 'IRE', date: 'Jul 02', venue: 'Bristol',          result: null },
-    { id: 'M16', team1: 'IND', team2: 'PAK', date: 'Jul 02', venue: 'Edgbaston',        result: null },
-    { id: 'M17', team1: 'ENG', team2: 'IRE', date: 'Jul 03', venue: "Lord's, London",  result: null },
-    { id: 'M18', team1: 'AUS', team2: 'SL',  date: 'Jul 03', venue: 'The Oval',         result: null },
-    { id: 'M19', team1: 'NZ',  team2: 'SL',  date: 'Jul 04', venue: 'Headingley',       result: null },
-    { id: 'M20', team1: 'WI',  team2: 'SA',  date: 'Jul 04', venue: 'Bristol',          result: null },
-    // ── Knockouts (teams TBD — update with /setresult once qualified) ──
-    { id: 'SF1', team1: 'TBD', team2: 'TBD', date: 'Jul 08', venue: 'Edgbaston',       result: null, label: '🔥 Semi Final 1' },
-    { id: 'SF2', team1: 'TBD', team2: 'TBD', date: 'Jul 09', venue: "Lord's, London",  result: null, label: '🔥 Semi Final 2' },
-    { id: 'FIN', team1: 'TBD', team2: 'TBD', date: 'Jul 12', venue: "Lord's, London",  result: null, label: '🏆 FINAL'         },
+    // ── Group Stage (confirmed fixtures) ─────────────────────
+    { id: 'M01', team1: 'IND', team2: 'BAN', date: 'Jun 25', venue: 'Old Trafford, Manchester',       result: null },
+    { id: 'M02', team1: 'SA',  team2: 'NED', date: 'Jun 25', venue: 'Gloucestershire Cricket Ground', result: null },
+    { id: 'M03', team1: 'SL',  team2: 'SCO', date: 'Jun 26', venue: 'Old Trafford, Manchester',       result: null },
+    { id: 'M04', team1: 'PAK', team2: 'NED', date: 'Jun 27', venue: 'Gloucestershire Cricket Ground', result: null },
+    { id: 'M05', team1: 'WI',  team2: 'IRE', date: 'Jun 27', venue: 'Gloucestershire Cricket Ground', result: null },
+    { id: 'M06', team1: 'ENG', team2: 'NZ',  date: 'Jun 27', venue: 'The Kia Oval, London',           result: null },
+    { id: 'M07', team1: 'SA',  team2: 'BAN', date: 'Jun 28', venue: "Lord's, London",                 result: null },
+    { id: 'M08', team1: 'AUS', team2: 'IND', date: 'Jun 28', venue: "Lord's, London",                 result: null },
+    // ── Knockouts ─────────────────────────────────────────────
+    { id: 'SF1', team1: 'TBD', team2: 'TBD', date: 'Jun 30', venue: 'The Kia Oval, London', result: null, label: '🔥 Semi Final 1' },
+    { id: 'SF2', team1: 'TBD', team2: 'TBD', date: 'Jul 02', venue: 'The Kia Oval, London', result: null, label: '🔥 Semi Final 2' },
+    { id: 'FIN', team1: 'TBD', team2: 'TBD', date: 'Jul 05', venue: "Lord's, London",       result: null, label: '🏆 FINAL'         },
 ];
 
 // ============================================================
