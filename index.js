@@ -12,9 +12,11 @@ app.listen(process.env.PORT || 10000);
 // ============================================================
 // CONSTANTS
 // ============================================================
-const TOKEN     = "MTQ5MjA3ODg0MzYyNjkxMzkyMw.GOB80O.Gerw2oxlkQLpJAr3IDdXNzAdPIt8iUfrrkrjV0";
-const GROQ_KEY  = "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";
-const CLIENT_ID = "1492078843626913923";
+// ⚠️  Set these in Render: Dashboard → Environment → Add Environment Variable
+// ============================================================
+const TOKEN     = process.env.TOKEN;
+const GROQ_KEY  = process.env.GROQ_KEY;
+const CLIENT_ID = process.env.CLIENT_ID;
 
 // ============================================================
 // CLIENT
