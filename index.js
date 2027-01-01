@@ -235,14 +235,26 @@ client.on('interactionCreate', async (int) => {
     }
     if (int.isChatInputCommand() && int.commandName === 'ask') {
         await int.deferReply();
-        const prompt = int.options.getString('prompt');
-        const aiRes  = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${GROQ_KEY}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model: 'llama-3.1-8b-instant', messages: [{ role: 'user', content: prompt }] }),
-        });
-        const aiData = await aiRes.json();
-        return int.editReply(v2(COL.blue, '### 👾 AI RESPONSE', { type: 14, divider: true }, aiData.choices[0].message.content.substring(0, 1000)));
+        try {
+            const prompt = int.options.getString('prompt');
+            const aiRes  = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${GROQ_KEY}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ model: 'llama-3.1-8b-instant', messages: [{ role: 'user', content: prompt }] }),
+            });
+            const aiData = await aiRes.json().catch(() => ({}));
+            const reply  = aiData?.choices?.[0]?.message?.content;
+
+            if (!aiRes.ok || !reply) {
+                const reason = aiData?.error?.message ?? `HTTP ${aiRes.status}`;
+                console.error('[ask] Groq error:', aiRes.status, reason);
+                return int.editReply(v2(COL.red, '### ❌ AI ERROR', { type: 14, divider: true }, `Groq rejected the request:\n\`${String(reason).substring(0, 300)}\``));
+            }
+            return int.editReply(v2(COL.blue, '### 👾 AI RESPONSE', { type: 14, divider: true }, reply.substring(0, 1000)));
+        } catch (e) {
+            console.error('[ask] Request failed:', e);
+            return int.editReply(v2(COL.red, '### ❌ AI ERROR', { type: 14, divider: true }, 'Could not reach the AI service. Try again shortly.'));
+        }
     }
 
     // ──────────────────────────────────────────────────────
@@ -1173,5 +1185,10 @@ client.on('messageCreate', async (message) => {
         return send(v2Err('### ❌ Usage: `-village start` or `-village cancel`'));
     }
 });
+
+// Keep the bot alive if any single interaction throws
+process.on('unhandledRejection', (err) => console.error('[unhandledRejection]', err));
+process.on('uncaughtException',  (err) => console.error('[uncaughtException]', err));
+client.on('error', (err) => console.error('[client error]', err));
 
 client.login(TOKEN);
