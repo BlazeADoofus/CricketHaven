@@ -155,6 +155,49 @@ function minesMultiplier(revealed, mines, total) {
 }
 
 // ============================================================
+// GROQ AI — picks a working model automatically
+// Optional: set GROQ_MODEL in Render to force a specific model.
+// ============================================================
+// GROQ-START
+const GROQ_PREFERRED = ['llama-3.1-8b-instant', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b'];
+const groqBadModels  = new Set();
+let   groqModel      = process.env.GROQ_MODEL || null;
+
+async function pickGroqModel() {
+    const res  = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: `Bearer ${GROQ_KEY}` } });
+    const data = await res.json().catch(() => ({}));
+    const ids  = (data.data ?? [])
+        .filter(m => m.active !== false)
+        .map(m => m.id)
+        .filter(id => !/whisper|tts|guard|playai|embed|orpheus|compound/i.test(id) && !groqBadModels.has(id));
+    return GROQ_PREFERRED.find(id => ids.includes(id)) ?? ids[0] ?? null;
+}
+
+async function askGroq(prompt, retry = true) {
+    groqModel ??= await pickGroqModel();
+    if (!groqModel) return { ok: false, reason: 'No usable Groq model found for this API key.', model: 'none' };
+
+    const model = groqModel;
+    const res   = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${GROQ_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] }),
+    });
+    const data  = await res.json().catch(() => ({}));
+    const reply = data?.choices?.[0]?.message?.content;
+    if (res.ok && reply) return { ok: true, reply, model };
+
+    // Model retired/renamed: blacklist it, re-detect, and retry once
+    if (retry && (data?.error?.code === 'model_not_found' || res.status === 404)) {
+        groqBadModels.add(model);
+        groqModel = null;
+        return askGroq(prompt, false);
+    }
+    return { ok: false, reason: data?.error?.message ?? `HTTP ${res.status}`, model };
+}
+// GROQ-END
+
+// ============================================================
 // SLASH COMMAND DEFINITIONS (unchanged: moderation / ask / ping / chess)
 // ============================================================
 const commands = [
@@ -236,21 +279,13 @@ client.on('interactionCreate', async (int) => {
     if (int.isChatInputCommand() && int.commandName === 'ask') {
         await int.deferReply();
         try {
-            const prompt = int.options.getString('prompt');
-            const aiRes  = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-                method: 'POST',
-                headers: { Authorization: `Bearer ${GROQ_KEY}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ model: 'llama-3.1-8b-instant', messages: [{ role: 'user', content: prompt }] }),
-            });
-            const aiData = await aiRes.json().catch(() => ({}));
-            const reply  = aiData?.choices?.[0]?.message?.content;
-
-            if (!aiRes.ok || !reply) {
-                const reason = aiData?.error?.message ?? `HTTP ${aiRes.status}`;
-                console.error('[ask] Groq error:', aiRes.status, reason);
-                return int.editReply(v2(COL.red, '### ❌ AI ERROR', { type: 14, divider: true }, `Groq rejected the request:\n\`${String(reason).substring(0, 300)}\``));
+            const out = await askGroq(int.options.getString('prompt'));
+            if (!out.ok) {
+                console.error('[ask] Groq error:', out.model, out.reason);
+                return int.editReply(v2(COL.red, '### ❌ AI ERROR', { type: 14, divider: true },
+                    `Groq rejected the request:\n\`${String(out.reason).substring(0, 250)}\`\nModel tried: \`${out.model}\``));
             }
-            return int.editReply(v2(COL.blue, '### 👾 AI RESPONSE', { type: 14, divider: true }, reply.substring(0, 1000)));
+            return int.editReply(v2(COL.blue, '### 👾 AI RESPONSE', { type: 14, divider: true }, out.reply.substring(0, 1000)));
         } catch (e) {
             console.error('[ask] Request failed:', e);
             return int.editReply(v2(COL.red, '### ❌ AI ERROR', { type: 14, divider: true }, 'Could not reach the AI service. Try again shortly.'));
